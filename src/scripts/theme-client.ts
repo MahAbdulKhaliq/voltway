@@ -3,6 +3,7 @@
 // applies it before first paint). Islands redraw canvas colours on "voltway:theme".
 
 import { getItem, setItem, KEYS } from '../lib/storage.ts';
+import { startTransition } from '../lib/view-transition.ts';
 import { motionOn } from './motion-client.ts';
 
 export type Theme = 'light' | 'dark';
@@ -40,23 +41,22 @@ export function chooseTheme(choice: ThemeChoice): void {
 // its own duration, because global.css keeps the root out of view transitions for the panel morphs.
 let latestReveal = 0;
 let running: object | null = null;
-type Transitions = { startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> } };
 
 export function revealTheme(choice: ThemeChoice, origin: Element): void {
   const mine = ++latestReveal;
-  const doc = document as Document & Transitions;
   const before = currentTheme();
   const after = choice === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : choice;
   const apply = () => chooseTheme(choice);
   // Animations is the site's own setting (motionOn), not the device's reduce-motion signal (B65).
-  if (after === before || !motionOn() || !doc.startViewTransition) return apply();
+  if (after === before || !motionOn()) return apply();
   const r = origin.getBoundingClientRect();
   const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   const root = document.documentElement;
   root.dataset.themeReveal = '';
   // The browser runs this a frame later: a newer choice may have been applied already.
-  const vt = doc.startViewTransition(() => { if (mine === latestReveal) apply(); });
+  const vt = startTransition(() => { if (mine === latestReveal) apply(); });
+  if (!vt) { delete root.dataset.themeReveal; return apply(); }
   running = vt;
   // A quick second click skips this one; only the newest reveal may clear the attribute.
   const done = () => { if (running === vt) delete root.dataset.themeReveal; };

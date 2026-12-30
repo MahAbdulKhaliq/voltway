@@ -2,6 +2,7 @@
 // <html> attributes and <body>; this carries over what must survive, parks the live map while
 // another page shows, and keeps the persisted header's current-page marks right.
 import { samePath } from '../lib/soft-nav.ts';
+import { endTransition } from '../lib/view-transition.ts';
 
 const MAP_SELECTOR = '[data-astro-transition-persist="charger-map"]';
 
@@ -58,7 +59,8 @@ function finishScroll(top: number): void {
 
 /**
  * The router wraps every page swap in a view transition. Ours would show nothing (global.css keeps the
- * root out of them) and it crashed the tab in WebKit, so that one call gets a stand-in that only swaps.
+ * root out of them) and it crashed the tab in WebKit, so the router gets a stand-in that only swaps.
+ * The theme reveal and the panel morphs use the browser's own (view-transition.ts).
  */
 function swapWithoutTransition(): void {
   if (!document.startViewTransition) return;
@@ -67,14 +69,19 @@ function swapWithoutTransition(): void {
     return { updateCallbackDone: done, ready: done, finished: done, skipTransition() {}, types: new Set() };
   }) as unknown as typeof document.startViewTransition;
 }
-/** The browser's own again, for the panel morphs and the theme reveal. */
-const restoreTransition = () => { delete (document as { startViewTransition?: unknown }).startViewTransition; };
 
 export function initSoftNav(): void {
   let traversing = false;
-  document.addEventListener('astro:after-preparation', swapWithoutTransition);
+  swapWithoutTransition();
+  document.addEventListener('astro:before-preparation', (event) => {
+    const e = event as Event & { loader: () => Promise<void> };
+    const load = e.loader;
+    e.loader = async () => {
+      await load();
+      await endTransition();
+    };
+  });
   document.addEventListener('astro:before-swap', (e) => {
-    restoreTransition();
     const next = (e as SwapEvent).newDocument;
     traversing = (e as SwapEvent).navigationType === 'traverse';
     // The router replaces <html>'s attributes; the new page's own inline script never ran.

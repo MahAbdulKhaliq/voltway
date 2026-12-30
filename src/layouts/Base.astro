@@ -250,10 +250,10 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       import { initRepeatClicks, STAY_EVENT } from '../scripts/repeat-clicks-client.ts';
       // B152: the header persists across pages, so this script runs once per document and its refs stay valid.
       initSoftNav();
-      initRepeatClicks(); // before the pan: it decides whether a loaded page still comes in
+      initRepeatClicks(); // these before the pan, which waits for their part of the loading
+      initPageLoading();
       initPagePan();
       initNavMark();
-      initPageLoading();
       initBadges();
       applyUnits(currentUnit());
       // A swapped-in page arrives in km; convert its static figures before it paints (B152).

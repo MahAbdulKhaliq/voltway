@@ -378,6 +378,7 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
   // B152: false while another page shows and the map is parked; listeners that act on the visitor's
   // keys or position wait for it.
   const shown = useMapShown();
+  const retryRef = useRef<() => void>(() => {});
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const pinsRef = useRef<FeatureCollection<Point, PinProps>>(EMPTY);
@@ -486,7 +487,7 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
   useEffect(() => {
     if (!box.current) return;
     const view = savedView();
-    const { map, dispose } = createBaseMap({
+    const { map, retry, dispose } = createBaseMap({
       container: box.current,
       center: view.center,
       zoom: view.zoom,
@@ -498,6 +499,7 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
       },
     });
     mapRef.current = map;
+    retryRef.current = retry;
     map.on('styleimagemissing', (e) => addMissingMark(map, e.id));
     const reportView = () => {
       const b = map.getBounds();
@@ -511,6 +513,8 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
     // B82: speed and plug tags show from city zoom only while the screen isn't crowded. Counted each
     // time the map settles; switching tags doesn't change the count, so this settles too.
     map.on('idle', () => {
+      // A map that failed and then loaded after all (a retry, another theme) takes its message away.
+      if (map.getSource('openmaptiles') && map.isSourceLoaded('openmaptiles')) setMapStatus('ready');
       if (!map.getLayer('pins')) return;
       const marks = map.queryRenderedFeatures({ layers: ['pins', 'clusters'] }).length;
       const c = map.getCanvas();
@@ -570,6 +574,21 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
       mapRef.current = null;
     };
   }, []);
+
+  // A map that couldn't load tries again when the visitor comes back to it or the connection returns:
+  // another page no longer reloads it (B152).
+  const mapFailed = useRef(false);
+  mapFailed.current = mapStatus === 'error';
+  useEffect(() => {
+    const again = () => {
+      if (!shown || !mapFailed.current) return;
+      setMapStatus('loading');
+      retryRef.current();
+    };
+    again();
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [shown]);
 
   // B81 (owner, 2026-11-18): Level 2 shows at every zoom while ticked (B78 drew it only from zoom 7,
   // so zoomed-out clusters lost their Level 2 counts). o2.json still loads only once Level 2 is ticked.

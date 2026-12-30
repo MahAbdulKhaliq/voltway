@@ -2,7 +2,9 @@
 // before it is due, so it only shows on a slow connection.
 import { STAY_EVENT } from './repeat-clicks-client.ts';
 
-const SHOW_AFTER_MS = 200;
+type PreparationEvent = Event & { signal: AbortSignal; loader: () => Promise<void> };
+
+const SHOW_AFTER_MS = 300;
 
 export function initPageLoading(): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -11,14 +13,18 @@ export function initPageLoading(): void {
     clearTimeout(timer);
     if (pill()?.matches(':popover-open')) pill()?.hidePopover();
   };
-  document.addEventListener('astro:before-preparation', (e) => {
+  document.addEventListener('astro:before-preparation', (event) => {
+    const e = event as PreparationEvent;
     hide();
     timer = setTimeout(() => pill()?.showPopover?.(), SHOW_AFTER_MS);
     // Another link was clicked meanwhile: that one starts its own wait.
-    (e as Event & { signal: AbortSignal }).signal.addEventListener('abort', hide);
+    e.signal.addEventListener('abort', hide);
+    const load = e.loader;
+    // Gone once the page is here, or couldn't be loaded, before the pan starts.
+    e.loader = async () => {
+      await load();
+      if (!e.signal.aborted) hide();
+    };
   });
-  document.addEventListener('astro:before-swap', hide);
   document.addEventListener(STAY_EVENT, hide);
-  // A page that failed to load is opened the ordinary way; Back can then bring this one back as it was.
-  addEventListener('pageshow', hide);
 }

@@ -23,6 +23,8 @@ export interface BaseMapOptions {
 
 export interface BaseMap {
   map: maplibregl.Map;
+  /** Asks for the style again after it failed to load. */
+  retry: () => void;
   /** Removes the theme listeners and the map. */
   dispose: () => void;
 }
@@ -100,7 +102,8 @@ export function createBaseMap({ container, center, zoom, bounds, onStyleLoad }: 
       // If the style can't be fetched here, let the map try the address itself and report its own error.
       .catch(() => { if (current()) commit(styleFor(wanted)); });
   };
-  applyStyle((style) => map.setStyle(style, { diff: false }));
+  const retry = () => applyStyle((style) => map.setStyle(style, { diff: false }));
+  retry();
   map.touchZoomRotate.disableRotation();
   // The compact credits start folded (MapLibre opens them until the first drag).
   map.once('load', () => {
@@ -194,6 +197,7 @@ export function createBaseMap({ container, center, zoom, bounds, onStyleLoad }: 
 
   return {
     map,
+    retry,
     dispose: () => {
       disposed = true;
       stopWaiting();

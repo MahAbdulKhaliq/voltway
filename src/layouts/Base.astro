@@ -247,8 +247,10 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       import { initPagePan } from '../scripts/page-pan-client.ts';
       import { initNavMark } from '../scripts/nav-mark-client.ts';
       import { initPageLoading } from '../scripts/page-loading-client.ts';
+      import { initRepeatClicks, STAY_EVENT } from '../scripts/repeat-clicks-client.ts';
       // B152: the header persists across pages, so this script runs once per document and its refs stay valid.
       initSoftNav();
+      initRepeatClicks(); // before the pan: it decides whether a loaded page still comes in
       initPagePan();
       initNavMark();
       initPageLoading();
@@ -285,6 +287,7 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       nav.addEventListener('click', (e) => { if (e.target === nav) closeNav(); }); // backdrop
       nav.addEventListener('cancel', (e) => { e.preventDefault(); closeNav(); }); // Escape
       nav.addEventListener('close', () => { nav.classList.remove('closing'); menuBtn.focus(); });
+      document.addEventListener(STAY_EVENT, closeNav);
       // A page swap closes the menu at once (no slide-out over the new page) and the Settings popover.
       document.addEventListener('astro:before-swap', () => {
         if (nav.open) { nav.classList.remove('closing'); nav.close(); }

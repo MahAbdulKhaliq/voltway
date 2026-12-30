@@ -7,6 +7,10 @@ const bare = (path: string) => path.replace(/\/$/, '') || '/';
 /** Two paths are the same page; a trailing slash doesn't matter (links on the site have none). */
 export const samePath = (a: string, b: string) => bare(a) === bare(b);
 
+/** Whether a link leads to the page at an address (B158). A plain page link matches whatever that page has added after "?". */
+export const leadsTo = (link: URL, at: URL): boolean =>
+  link.href === at.href || (link.origin === at.origin && samePath(link.pathname, at.pathname) && !link.hash && (!link.search || link.search === at.search));
+
 /**
  * Rewrites the address bar without adding a history entry. Keeps history.state (the router ignores
  * Back to an entry whose state is null) and does nothing once the visitor has left the page: a page

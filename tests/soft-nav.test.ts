@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { replaceUrl, samePath } from '../src/lib/soft-nav.ts';
+import { leadsTo, replaceUrl, samePath } from '../src/lib/soft-nav.ts';
 
 function stubPage(href: string, state: unknown) {
   const url = new URL(href);
@@ -41,5 +41,20 @@ describe('samePath (the pages marked aria-current)', () => {
     expect(samePath('/cars', '/compare')).toBe(false);
     expect(samePath('/', '/about')).toBe(false);
     expect(samePath('/cars', '/cars/some-car')).toBe(false);
+  });
+});
+
+describe('leadsTo (B158)', () => {
+  const leads = (link: string, at: string) => leadsTo(new URL(link, 'https://voltway.test'), new URL(at, 'https://voltway.test'));
+  it('knows the page it is on, whatever that page added to its address', () => {
+    expect(leads('/about', '/about/')).toBe(true);
+    expect(leads('/compare', '/compare?cars=a,b')).toBe(true);
+    expect(leads('/about', '/about#data')).toBe(true);
+  });
+  it('lets through another page, another car and a part of the page', () => {
+    expect(leads('/cars', '/about')).toBe(false);
+    expect(leads('/charging?car=b', '/charging?car=a')).toBe(false);
+    expect(leads('/about#data', '/about')).toBe(false);
+    expect(leads('https://other.test/about', '/about')).toBe(false);
   });
 });

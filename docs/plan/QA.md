@@ -927,5 +927,6 @@ Re-check 2026-11-22 (qa-reviewer, after #166): all eight first-round issues fixe
 | 14f | Change theme on the map and on Cars, also twice quickly: the circle grows from the gear right after the click, the map then fades to the new colours, no blank map, the last choice wins | |
 | 14g | Animations off: the theme changes at once and pages don't pan | |
 | 14j | On a wide screen the yellow mark in the header slides to the new page's name, also with Back; it jumps with Animations off | |
+| 14k | Slow connection (browser tools, "Slow 4G"): switching page shows the running road until it arrives, also over the phone menu; on a fast one it never shows | |
 | 14i | Pages pan right when going right in the header and left when going left, also with Back; no sideways scrollbar | |
 | 14h | A phone: side menu links close the menu; Safari doesn't crash between pages | |

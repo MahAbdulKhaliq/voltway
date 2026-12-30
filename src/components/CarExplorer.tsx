@@ -438,7 +438,7 @@ export default function CarExplorer({ index, wheelEffect, temperature = null }: 
 
       {linkMissing && <p className="banner" role="status">{t('charging.linkNotFound')}</p>}
       {error && <p className="banner">{t('charging.loadError')}</p>}
-      {!error && loading && <p className="muted">{t('charging.loading')}</p>}
+      {!error && loading && <p className="muted"><span className="road-loader" aria-hidden="true"><span /></span>{t('charging.loading')}</p>}
 
       {!error && !loading && car && (
         <>

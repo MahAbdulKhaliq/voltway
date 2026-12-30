@@ -223,6 +223,8 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
     <main id="main" class={fill ? 'fill' : 'wrap'}>
       <slot />
     </main>
+    <!-- B157: a popover, so it also shows above the open side menu on phones. -->
+    <p id="page-loading" class="map-status-loading page-loading" popover="manual" role="status"><span class="road-loader" aria-hidden="true"><span></span></span>{t('nav.loading')}</p>
     {!fill && <footer class="site-footer">
       <div class="wrap">
         <p>{t('footer.note')}</p>
@@ -244,10 +246,12 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       import { initSoftNav } from '../scripts/soft-nav-client.ts';
       import { initPagePan } from '../scripts/page-pan-client.ts';
       import { initNavMark } from '../scripts/nav-mark-client.ts';
+      import { initPageLoading } from '../scripts/page-loading-client.ts';
       // B152: the header persists across pages, so this script runs once per document and its refs stay valid.
       initSoftNav();
       initPagePan();
       initNavMark();
+      initPageLoading();
       initBadges();
       applyUnits(currentUnit());
       // A swapped-in page arrives in km; convert its static figures before it paints (B152).

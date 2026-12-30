@@ -358,7 +358,7 @@ export default function Compare({ index }: Props) {
     lanePos.current = now;
   }, [order]);
 
-  if (ids === null) return <p className="muted">{t('compare.loading')}</p>;
+  if (ids === null) return <p className="muted"><span className="road-loader" aria-hidden="true"><span /></span>{t('compare.loading')}</p>;
 
   const approx = (r: Row) => (r.estimated ? '~' : '');
   const distance = (km: number, a: string) => `${a}${t(unit === 'km' ? 'fmt.km' : 'fmt.mi', { value: formatNumber(kmTo(km, unit)) })}`;

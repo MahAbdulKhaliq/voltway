@@ -1029,6 +1029,11 @@ html.intro .logo-word { animation: word-in 0.6s var(--ease-out) 0.15s both; }
 .map-status-loading { display: flex; align-items: center; gap: 2px; width: max-content; font-family: var(--display); font-weight: 700; }
 .map-status-loading .road-loader { width: 64px; height: 14px; border-radius: 4px; }
 .map-status-loading .road-loader > span { top: 6px; }
+/* B157: the next page is on its way (page-loading-client.ts). A popover is centred by the browser. */
+.page-loading { display: none; padding: 10px 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); pointer-events: none; }
+.page-loading:popover-open { display: flex; }
+html:not([data-motion="off"]) .page-loading:popover-open { animation: page-loading-in 0.15s ease-out; }
+@keyframes page-loading-in { from { opacity: 0; } }
 .map-inview-count .road-loader { margin: 0; width: 34px; }
 .map-count .road-loader { margin-right: 6px; }
 .cp-none .road-loader { margin-right: 6px; }

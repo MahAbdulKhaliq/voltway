@@ -112,6 +112,7 @@ The contrast pairs are checked in `tests/contrast.test.ts`: field-border and est
 - Every new motion on content pages must check this the same way: `reducedMotion()` in script, and `html[data-motion="off"]` in CSS.
 
 - **Header mark** (B155, owner 2026-12-30): the yellow mark slides and stretches to the next page's name in 210 ms, `cubic-bezier(.2, .8, .2, 1)`; the names change colour with it.
+- **Page loading** (B157, owner 2026-12-30): the running road and "Loading the page…" in a centred pill, only once a page has taken over 200 ms. The road stands still with Animations off.
 - **Pages pan** (B154, owner 2026-12-29): a page further right in the header comes in from the right, further left from the left. Out: 90 ms, ease-in, up to 60 px. In: 160 ms, `cubic-bezier(.2, .8, .2, 1)`, up to 96 px. Both fade; the header doesn't move. A page outside the header only fades.
 - **Theme reveal** (B153, owner 2026-12-29): a theme change grows as a circle from the gear to the farthest corner, 650 ms, `cubic-bezier(.16, 1, .3, 1)`. It never waits for the map: that keeps its old colours until the new ones are drawn, then fades over 350 ms (B156, owner 2026-12-30). Instant with Animations off.
 

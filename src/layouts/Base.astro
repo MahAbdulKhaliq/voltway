@@ -243,9 +243,11 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       import { getItem, setItem, KEYS } from '../lib/storage.ts';
       import { initSoftNav } from '../scripts/soft-nav-client.ts';
       import { initPagePan } from '../scripts/page-pan-client.ts';
+      import { initNavMark } from '../scripts/nav-mark-client.ts';
       // B152: the header persists across pages, so this script runs once per document and its refs stay valid.
       initSoftNav();
       initPagePan();
+      initNavMark();
       initBadges();
       applyUnits(currentUnit());
       // A swapped-in page arrives in km; convert its static figures before it paints (B152).
@@ -465,10 +467,12 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
   @media (min-width: 900px) {
     .bar .menu-btn { display: none; }
     .bar { padding-left: 14px; }
-    .pill-nav { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
-    .pill-nav a { padding: 6px 10px; border-radius: 999px; color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 600; }
+    .pill-nav { position: relative; isolation: isolate; display: flex; align-items: center; gap: 2px; margin-right: 6px; }
+    .pill-nav a { position: relative; padding: 6px 10px; border-radius: 999px; color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 600; }
     .pill-nav a:hover { background: var(--surface-2); }
-    .pill-nav a[aria-current='page'] { background: var(--paint); color: var(--paint-ink); }
+    .pill-nav a[aria-current='page'] { background: none; color: var(--paint-ink); }
+    /* Its own layer under every name, so it can slide between them (B155, nav-mark-client.ts). */
+    .pill-nav a[aria-current='page']::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--paint); }
   }
   @media (max-width: 640px) {
     .site-header { top: 8px; width: auto; max-width: none; margin: 8px 8px 0; }

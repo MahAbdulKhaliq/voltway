@@ -9,6 +9,10 @@
 import '@fontsource-variable/archivo/wght.css';
 import '@fontsource-variable/overpass/wght.css';
 import '../styles/global.css';
+// B152: here, after global.css, not in ChargerMap: a page swap drops a page's own styles from <head>,
+// and the parked map still needs them.
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { ClientRouter } from 'astro:transitions';
 import { t, type MessageKey } from '../i18n/t.ts';
 import HeaderChips from '../components/HeaderChips.tsx';
 
@@ -76,11 +80,13 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
         }
       } catch (e) {}
     </script>
+    <!-- B152: pages swap in place instead of reloading, so the header, the menu and the map stay alive. -->
+    <ClientRouter />
     <slot name="head" />
   </head>
   <body class={fill ? "fill-page" : undefined}>
     <a class="skip" href="#main">{t('site.skip')}</a>
-    <header class="site-header">
+    <header class="site-header" transition:persist="site-header">
       <div class="wrap bar">
         <button type="button" class="icon-btn menu-btn" aria-haspopup="dialog" aria-controls="side-nav" aria-label={t('nav.menu')}>
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" /></svg>
@@ -189,7 +195,7 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       </div>
     </header>
 
-    <dialog id="side-nav" class="side-nav" aria-label={t('nav.main')}>
+    <dialog id="side-nav" class="side-nav" aria-label={t('nav.main')} transition:persist="side-nav">
       <div class="side-top">
         <!-- B127 (owner 2026-11-20): the menu carries the same mark and name as the header pill. -->
         <a class="logo side-logo" href="/">
@@ -217,6 +223,8 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
     <main id="main" class={fill ? 'fill' : 'wrap'}>
       <slot />
     </main>
+    <!-- B157: a popover, so it also shows above the open side menu on phones. -->
+    <p id="page-loading" class="map-status-loading page-loading" popover="manual" role="status"><span class="road-loader" aria-hidden="true"><span></span></span>{t('nav.loading')}</p>
     {!fill && <footer class="site-footer">
       <div class="wrap">
         <p>{t('footer.note')}</p>
@@ -229,14 +237,27 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       import { initBadges } from '../scripts/badges-client.ts';
       import { getCompare } from '../lib/my-car.ts';
       import { t } from '../i18n/t.ts';
-      import { chooseTheme, themeChoice } from '../scripts/theme-client.ts';
+      import { revealTheme, themeChoice } from '../scripts/theme-client.ts';
       import { motionOn, setMotion } from '../scripts/motion-client.ts';
       import { chargePrice, PRICE_EVENT, setChargePrice } from '../lib/price.ts';
       import { routeOptions, ROUTE_OPTIONS_EVENT, setRouteOptions, type RouteOptions } from '../lib/route-options.ts';
       import { currentTempUnit, regionOf, setTempUnit, TEMP_UNIT_EVENT } from '../lib/temp-unit.ts';
       import { getItem, setItem, KEYS } from '../lib/storage.ts';
+      import { initSoftNav } from '../scripts/soft-nav-client.ts';
+      import { initPagePan } from '../scripts/page-pan-client.ts';
+      import { initNavMark } from '../scripts/nav-mark-client.ts';
+      import { initPageLoading } from '../scripts/page-loading-client.ts';
+      import { initRepeatClicks, STAY_EVENT } from '../scripts/repeat-clicks-client.ts';
+      // B152: the header persists across pages, so this script runs once per document and its refs stay valid.
+      initSoftNav();
+      initRepeatClicks(); // these before the pan, which waits for their part of the loading
+      initPageLoading();
+      initPagePan();
+      initNavMark();
       initBadges();
       applyUnits(currentUnit());
+      // A swapped-in page arrives in km; convert its static figures before it paints (B152).
+      document.addEventListener('astro:after-swap', () => applyUnits(currentUnit()));
 
       // "Compare (n)" on the Compare links while cars are waiting to be compared; plain "Compare" otherwise.
       const compareNames = [...document.querySelectorAll<HTMLElement>('[data-compare-name]')];
@@ -266,6 +287,12 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       nav.addEventListener('click', (e) => { if (e.target === nav) closeNav(); }); // backdrop
       nav.addEventListener('cancel', (e) => { e.preventDefault(); closeNav(); }); // Escape
       nav.addEventListener('close', () => { nav.classList.remove('closing'); menuBtn.focus(); });
+      document.addEventListener(STAY_EVENT, closeNav);
+      // A page swap closes the menu at once (no slide-out over the new page) and the Settings popover.
+      document.addEventListener('astro:before-swap', () => {
+        if (nav.open) { nav.classList.remove('closing'); nav.close(); }
+        if (!pop.hidden) showPop(false);
+      });
 
       // B128 (owner 2026-11-20): while the menu button shows (under 900 px), the header's mark and name
       // aren't a link (the side menu's are); a tap plays the hover jolt instead.
@@ -302,9 +329,15 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       const press = (sel: string, attr: string, value: string) =>
         pop.querySelectorAll<HTMLButtonElement>(sel).forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute(attr) === value)));
       const syncTheme = () => press('[data-theme-choice]', 'data-theme-choice', themeChoice());
+      // B153: pressed state follows the theme change itself, so a reveal's new snapshot already shows it.
+      window.addEventListener('voltway:theme', syncTheme);
       const syncMotion = () => press('[data-motion-choice]', 'data-motion-choice', motionOn() ? 'on' : 'off');
       pop.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((b) =>
-        b.addEventListener('click', () => { chooseTheme(b.dataset.themeChoice as 'light' | 'dark' | 'system'); syncTheme(); }),
+        b.addEventListener('click', () => {
+          const choice = b.dataset.themeChoice as 'light' | 'dark' | 'system';
+          press('[data-theme-choice]', 'data-theme-choice', choice); // at once: the reveal may wait for the map
+          revealTheme(choice, setBtn);
+        }),
       );
       pop.querySelectorAll<HTMLButtonElement>('[data-motion-choice]').forEach((b) =>
         b.addEventListener('click', () => { setMotion(b.dataset.motionChoice === 'on'); syncMotion(); }),
@@ -345,7 +378,7 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
           temp: t(temp === 'F' ? 'temp.unit.F' : 'temp.unit.C'),
         });
       };
-      for (const ev of [TEMP_UNIT_EVENT, 'voltway:units', 'storage']) window.addEventListener(ev, syncGeneralSum);
+      for (const ev of [TEMP_UNIT_EVENT, 'voltway:units', 'voltway:theme', 'storage']) window.addEventListener(ev, syncGeneralSum);
       // Theme and Animations change through their own buttons: refresh after any click in the menu.
       pop.addEventListener('click', () => setTimeout(syncGeneralSum, 0));
       syncGeneralSum();
@@ -441,10 +474,12 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
   @media (min-width: 900px) {
     .bar .menu-btn { display: none; }
     .bar { padding-left: 14px; }
-    .pill-nav { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
-    .pill-nav a { padding: 6px 10px; border-radius: 999px; color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 600; }
+    .pill-nav { position: relative; isolation: isolate; display: flex; align-items: center; gap: 2px; margin-right: 6px; }
+    .pill-nav a { position: relative; padding: 6px 10px; border-radius: 999px; color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 600; }
     .pill-nav a:hover { background: var(--surface-2); }
-    .pill-nav a[aria-current='page'] { background: var(--paint); color: var(--paint-ink); }
+    .pill-nav a[aria-current='page'] { background: none; color: var(--paint-ink); }
+    /* Its own layer under every name, so it can slide between them (B155, nav-mark-client.ts). */
+    .pill-nav a[aria-current='page']::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--paint); }
   }
   @media (max-width: 640px) {
     .site-header { top: 8px; width: auto; max-width: none; margin: 8px 8px 0; }

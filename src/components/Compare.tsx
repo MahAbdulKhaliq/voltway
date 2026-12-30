@@ -31,6 +31,7 @@ import CarPicker from './CarPicker.tsx';
 import { Value } from './react/Badge.tsx';
 import { Accordion } from './react/Accordion.tsx';
 import { Fold, fold } from './react/Fold.tsx';
+import { replaceUrl } from '../lib/soft-nav.ts';
 
 echarts.use([LineChart, GridComponent, TooltipComponent, MarkLineComponent, CanvasRenderer]);
 
@@ -192,7 +193,7 @@ export default function Compare({ index }: Props) {
 
   // The URL follows the list, so the link reproduces the view.
   useEffect(() => {
-    if (ids) history.replaceState(null, '', compareHref(ids));
+    if (ids) replaceUrl(compareHref(ids));
   }, [ids]);
   const change = (next: string[]) => {
     setIds(next);
@@ -357,7 +358,7 @@ export default function Compare({ index }: Props) {
     lanePos.current = now;
   }, [order]);
 
-  if (ids === null) return <p className="muted">{t('compare.loading')}</p>;
+  if (ids === null) return <p className="muted"><span className="road-loader" aria-hidden="true"><span /></span>{t('compare.loading')}</p>;
 
   const approx = (r: Row) => (r.estimated ? '~' : '');
   const distance = (km: number, a: string) => `${a}${t(unit === 'km' ? 'fmt.km' : 'fmt.mi', { value: formatNumber(kmTo(km, unit)) })}`;

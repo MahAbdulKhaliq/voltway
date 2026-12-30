@@ -238,6 +238,9 @@ details.acc { min-width: 0; } /* a long car name in the preview must not widen i
 body.fill-page { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 main.fill { flex: 1; min-height: 0; position: relative; }
 .charger-map, .charger-map .map-canvas { position: absolute; inset: 0; }
+/* B152: while another page shows, the live map waits here, exactly the size of main.fill (a full viewport:
+   the fill page never scrolls) so MapLibre never resizes. Moved in by soft-nav-client.ts, never in static markup. */
+#map-park { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; visibility: hidden; pointer-events: none; z-index: -1; }
 .charger-map .map-status { position: absolute; bottom: 84px; /* clear of the pill (top) and the car prompt (bottom) */ left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); z-index: 2; max-width: calc(100% - 32px); }
 /* Alerts (tiles failed, map error) take their full width and sit above the panels, so the message and Try again stay readable at 375 px (QA 2026-11-18). */
 .charger-map .map-status.banner { width: max-content; z-index: 7; }
@@ -1026,6 +1029,11 @@ html.intro .logo-word { animation: word-in 0.6s var(--ease-out) 0.15s both; }
 .map-status-loading { display: flex; align-items: center; gap: 2px; width: max-content; font-family: var(--display); font-weight: 700; }
 .map-status-loading .road-loader { width: 64px; height: 14px; border-radius: 4px; }
 .map-status-loading .road-loader > span { top: 6px; }
+/* B157: the next page is on its way (page-loading-client.ts). A popover is centred by the browser. */
+.page-loading { display: none; padding: 10px 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); pointer-events: none; }
+.page-loading:popover-open { display: flex; }
+html:not([data-motion="off"]) .page-loading:popover-open { animation: page-loading-in 0.15s ease-out; }
+@keyframes page-loading-in { from { opacity: 0; } }
 .map-inview-count .road-loader { margin: 0; width: 34px; }
 .map-count .road-loader { margin-right: 6px; }
 .cp-none .road-loader { margin-right: 6px; }
@@ -1058,6 +1066,11 @@ html.intro .map-corner > * { animation-delay: 0.22s; }
   html[data-vt-scope="left"] .map-panel { view-transition-name: left-panel; }
 }
 :root { view-transition-name: none; }
+html[data-panning] { overflow-x: clip; } /* B154: a page sliding in or out (page-pan-client.ts) */
+.map-cover { position: absolute; inset: 0; pointer-events: none; } /* B156: the old theme's map, fading out (map-base.ts) */
+/* B153: the theme reveal (revealTheme in theme-client.ts) needs the root as one snapshot pair, for its own duration only. */
+html[data-theme-reveal] { view-transition-name: root; }
+html[data-theme-reveal]::view-transition-old(root), html[data-theme-reveal]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* A sideways slide, like turning a page: a station comes in from the right, Back brings the list in
    from the left (html[data-vt], motion.ts morph). The panel's height eases between the two. */
 ::view-transition-group(side-panel) { animation-duration: 0.32s; animation-timing-function: var(--ease-out); }

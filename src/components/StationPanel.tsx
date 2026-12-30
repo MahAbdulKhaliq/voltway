@@ -8,6 +8,7 @@ import { OCM_PROVIDERS, OCM_SOURCE_ID, ocmUrl, type MapFeature } from '../lib/ma
 import { needsAdapter, topDcKw, type CarMapInfo } from '../lib/map-filter.ts';
 import type { MyCar } from '../lib/my-car.ts';
 import { PIN } from '../lib/map-icons.ts';
+import { useMapShown } from '../lib/soft-nav.ts';
 import {
   accessDetail,
   accessWarning,
@@ -79,11 +80,14 @@ export default function StationPanel({ station, updated, updatedUs = null, ocmUp
 
   // Move focus to the new station's name so keyboard and screen-reader users land in the panel.
   useEffect(() => heading.current?.focus(), [s.i]);
+  // B152: not while the map is parked behind another page.
+  const shown = useMapShown();
   useEffect(() => {
+    if (!shown) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (onBack ?? onClose)();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, onBack]);
+  }, [onClose, onBack, shown]);
 
   return (
     <aside className="station-panel" aria-labelledby="station-name">

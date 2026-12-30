@@ -914,3 +914,20 @@ Re-check 2026-11-22 (qa-reviewer, after #166): all eight first-round issues fixe
 | 13b | Pass | Fold opens (animated) to the note and per-car figures with costs and curve tags in race order. Switch row: Per 10 min, 10% → 80%, Added, Avg power; "Race by" kept for screen readers. Animations-off path is the shared Fold (11a). |
 | 13c | Partly | scrollWidth 375 with 3 and 4 cars; Mustang Mach-E on one line. A no-curve car not tried locally. |
 | 13d | Pass | 1280: fold hidden, note above lanes, figures line under each lane, "Average power" and the Race by label shown; lanes 74 px as before. |
+
+# Single-page shell and theme reveal (B152, B153)
+
+| Id | Check | Result |
+|---|---|---|
+| 14a | Open the map, allow location, visit each page from the header and come back: no reload, the map as you left it, no new location request | |
+| 14b | Back and Forward through all pages show the right page, title and scroll position | |
+| 14c | Charging, pick a charger speed, "Find chargers": the live map takes the filter and the address is cleaned | |
+| 14d | Open a trip, visit Cars, press Escape there, come back: the trip is still open | |
+| 14e | Drive mode, then Cars: the browser's location indicator goes off; it comes back on the map | |
+| 14f | Change theme on the map and on Cars, also twice quickly: the circle grows from the gear right after the click, the map then fades to the new colours, no blank map, the last choice wins | |
+| 14g | Animations off: the theme changes at once and pages don't pan | |
+| 14j | On a wide screen the yellow mark in the header slides to the new page's name, also with Back; it jumps with Animations off | |
+| 14k | Slow connection (browser tools, "Slow 4G"): switching page shows the running road until it arrives, also over the phone menu; on a fast one it never shows | |
+| 14l | Click the page you are on: no reload, it scrolls to the top (on a phone the menu closes). On "Slow 4G", click Cars many times: it loads once; then click Compare while Cars loads: Compare opens | |
+| 14i | Pages pan right when going right in the header and left when going left, also with Back; no sideways scrollbar | |
+| 14h | A phone: side menu links close the menu; Safari doesn't crash between pages | |

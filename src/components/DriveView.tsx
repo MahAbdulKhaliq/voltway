@@ -15,6 +15,7 @@ import { directionsUrls, WHOLE_TRIP_MAX, wholeTripUrls } from '../lib/nav-links.
 import { pct } from '../lib/trip-format.ts';
 import { formatNumber, kmTo, type DistanceUnit } from '../lib/units.ts';
 import { chargeCost, chargePrice, money, PRICE_EVENT } from '../lib/price.ts';
+import { useMapShown } from '../lib/soft-nav.ts';
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -46,8 +47,11 @@ export default function DriveView({ plan, route, from, to, unit, opts, reached, 
   const reachedRef = useRef(reached);
   reachedRef.current = reached;
 
+  // B152: Drive's view lives in the map, which stays alive behind other pages; location and the wake lock stop with it.
+  const shown = useMapShown();
   // Location, only while the page is visible (B72: no background tracking).
   useEffect(() => {
+    if (!shown) return;
     if (!('geolocation' in navigator)) { setLocating('off'); return; }
     let id: number | null = null;
     const startWatch = () => {
@@ -71,10 +75,11 @@ export default function DriveView({ plan, route, from, to, unit, opts, reached, 
     startWatch();
     document.addEventListener('visibilitychange', onVis);
     return () => { stopWatch(); document.removeEventListener('visibilitychange', onVis); onFix(null); };
-  }, [plan, route]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [plan, route, shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the screen on while Drive is open; the browser drops the lock when the page is hidden.
   useEffect(() => {
+    if (!shown) return;
     const wl = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock;
     if (!wl) return;
     let lock: { release: () => Promise<void> } | null = null;
@@ -87,7 +92,7 @@ export default function DriveView({ plan, route, from, to, unit, opts, reached, 
     ask();
     document.addEventListener('visibilitychange', onVis);
     return () => { alive = false; document.removeEventListener('visibilitychange', onVis); lock?.release().catch(() => {}); };
-  }, []);
+  }, [shown]);
 
   // The clock moves on without a fix too (arrival times are from now).
   useEffect(() => {

@@ -242,8 +242,10 @@ const short = (id: Page) => (id === 'map' || id === 'about' ? t(`nav.${id}.short
       import { currentTempUnit, regionOf, setTempUnit, TEMP_UNIT_EVENT } from '../lib/temp-unit.ts';
       import { getItem, setItem, KEYS } from '../lib/storage.ts';
       import { initSoftNav } from '../scripts/soft-nav-client.ts';
+      import { initPagePan } from '../scripts/page-pan-client.ts';
       // B152: the header persists across pages, so this script runs once per document and its refs stay valid.
       initSoftNav();
+      initPagePan();
       initBadges();
       applyUnits(currentUnit());
       // A swapped-in page arrives in km; convert its static figures before it paints (B152).

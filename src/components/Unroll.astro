@@ -26,5 +26,6 @@ const { title, headingId, chips = [], open = false, class: cls } = Astro.props;
 
 <script>
   import { wireUnrolls } from '../lib/road-unroll.ts';
-  wireUnrolls();
+  // B152: fires on the first load and after every page swap.
+  document.addEventListener('astro:page-load', () => wireUnrolls());
 </script>

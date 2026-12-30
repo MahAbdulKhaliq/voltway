@@ -1,5 +1,6 @@
-// The charger map (charger-map.md, DESIGN-map.md M6–M8). Mounted with client:only="react":
-// MapLibre draws with WebGL in the browser, so there is nothing to render at build time.
+// The charger map (charger-map.md, DESIGN-map.md M6–M8). MapIsland.tsx mounts it in the browser
+// only: MapLibre draws with WebGL, so there is nothing to render at build time. It outlives page
+// swaps (B152): while another page shows, the live map is parked off screen (useMapShown).
 //
 // Data (B78, DESIGN-7 D2, src/lib/map-tiles.ts): the Level 3 overview (o3.json: every site with a
 // Level 3 port, mixed sites included, as numbers only) loads whenever either level is ticked; the
@@ -13,7 +14,6 @@
 import { RouteIcon } from './ButtonIcons.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import { MAP } from '../config.ts';
 import { t, type MessageKey } from '../i18n/t.ts';
 import { getJSON, setJSON, KEYS } from '../lib/storage.ts';
@@ -92,6 +92,7 @@ import Marquee from './Marquee.tsx';
 import { formatNumber, kmTo } from '../lib/units.ts';
 import { useMapSheet } from './useMapSheet.ts';
 import { SHEET_MEDIA } from '../lib/sheet.ts';
+import { replaceUrl, useMapShown } from '../lib/soft-nav.ts';
 
 interface SavedView {
   center: [number, number];
@@ -340,7 +341,17 @@ function clearTripParams() {
   if (!['from', 'to', 'start', 'min', 'arrive', 'temp'].some((k) => q.has(k))) return;
   for (const k of ['from', 'to', 'start', 'min', 'arrive', 'temp']) q.delete(k);
   const rest = q.toString();
-  history.replaceState(history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+  replaceUrl(window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+}
+
+/** Drops a map link's parameters (?power, ?plugs) from the address bar. */
+function clearMapLinkParams() {
+  const q = new URLSearchParams(window.location.search);
+  if (!q.has('power') && !q.has('plugs')) return;
+  q.delete('power');
+  q.delete('plugs');
+  const rest = q.toString();
+  replaceUrl(window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
 }
 
 /** B89: how close a charger or trip stop opened from a list is shown, and a border crossing. */
@@ -364,6 +375,9 @@ function quickFly(map: maplibregl.Map, at: maplibregl.LngLatLike, zoom: number) 
 const FOCUS_MIN_ZOOM = 7;
 
 export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: IndexEntry[]; wheelEffect?: WheelEffect | null }) {
+  // B152: false while another page shows and the map is parked; listeners that act on the visitor's
+  // keys or position wait for it.
+  const shown = useMapShown();
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const pinsRef = useRef<FeatureCollection<Point, PinProps>>(EMPTY);
@@ -438,14 +452,7 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
   const tripOverlayRef = useRef<TripOverlay | null>(null);
   const stopIdsRef = useRef<number[]>([]);
 
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    if (!q.has('power') && !q.has('plugs')) return;
-    q.delete('power');
-    q.delete('plugs');
-    const rest = q.toString();
-    history.replaceState(history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
-  }, []);
+  useEffect(clearMapLinkParams, []);
   useEffect(() => {
     loadPlaces().then((s) => setPlaceSearch(() => s)).catch(() => setPlaceSearch(null)); // a function: wrap it, or React calls it as an updater
   }, []);
@@ -893,7 +900,7 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
   // Escape closes the place card, or leaves route mode (P.2), unless something else used it first:
   // an open suggestion list, an open station panel, or the side menu (a dialog closes itself).
   useEffect(() => {
-    if (!place && !routeMode) return;
+    if (!shown || (!place && !routeMode)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || selected !== null || document.querySelector('dialog[open]')) return;
       if (place) closePlace();
@@ -901,7 +908,7 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [place, routeMode, selected, closePlace]);
+  }, [shown, place, routeMode, selected, closePlace]);
   // A trip link (/?from=…&to=…, the share link) opens route mode; both ends plan at once.
   useEffect(() => {
     const link = readTripLink(window.location.search);
@@ -915,6 +922,31 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
     }
     if (drive) { setResumeDrive(drive.reached); enterRoute({ link: drive.trip }); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // B152: a link followed while the map was parked (a map link from the Charging page, a trip link, Back to
+  // one) lands on the live map, so apply it here; the mount effects above only see the first load.
+  const routeModeRef = useRef(routeMode);
+  routeModeRef.current = routeMode;
+  useEffect(() => {
+    let armed = false;
+    const onSwap = () => { armed = !document.getElementById('map-park'); };
+    const onLoad = () => {
+      if (!armed) return;
+      armed = false;
+      const search = window.location.search;
+      const q = new URLSearchParams(search);
+      if (q.has('power') || q.has('plugs')) {
+        setFilters((cur) => ({ ...(applyMapLink(search, cur) ?? cur), myCar: false }));
+        clearMapLinkParams();
+        if (routeModeRef.current && !loadDrive()) closeRouteRef.current();
+        return;
+      }
+      const link = readTripLink(search);
+      if (link && !routeModeRef.current) enterRoute({ link });
+    };
+    document.addEventListener('astro:after-swap', onSwap);
+    document.addEventListener('astro:page-load', onLoad);
+    return () => { document.removeEventListener('astro:after-swap', onSwap); document.removeEventListener('astro:page-load', onLoad); };
+  }, [enterRoute]);
   // Drive mode's position: the same "you" dot as Locate me, moved as the car moves (memory only).
   const onDriveFix = useCallback((at: [number, number] | null) => {
     const map = mapRef.current;
@@ -1088,7 +1120,7 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
     return () => { map.off('movestart', moved); };
   }, [mapStatus]);
   useEffect(() => {
-    if (mapStatus !== 'ready' || autoLocated.current) return;
+    if (mapStatus !== 'ready' || !shown || autoLocated.current) return;
     autoLocated.current = true;
     if (readTripLink(window.location.search) || loadDrive() || !('geolocation' in navigator)) return;
     const perms = (navigator as Navigator & { permissions?: Permissions }).permissions;
@@ -1096,7 +1128,7 @@ export default function ChargerMap({ cars = [], wheelEffect = null }: { cars?: I
     perms
       .query({ name: 'geolocation' as PermissionName })
       .then((s) => s.state !== 'denied' && locateMe(true, s.state === 'granted'), () => locateMe(true));
-  }, [mapStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mapStatus, shown]); // eslint-disable-line react-hooks/exhaustive-deps
   // Failure messages clear themselves; the button stays for another try.
   useEffect(() => {
     if (locate === 'idle' || locate === 'busy') return;

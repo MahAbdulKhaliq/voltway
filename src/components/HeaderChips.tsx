@@ -49,9 +49,11 @@ export default function HeaderChips() {
   const remeasure = () => { setFit(2); setMeasure((n) => n + 1); };
   useEffect(() => {
     window.addEventListener('resize', remeasure);
+    // B152: the header persists across pages, and the room for the pill differs per page.
+    document.addEventListener('astro:after-swap', remeasure);
     const frame = requestAnimationFrame(remeasure);
     document.fonts?.ready.then(remeasure);
-    return () => { window.removeEventListener('resize', remeasure); cancelAnimationFrame(frame); };
+    return () => { window.removeEventListener('resize', remeasure); document.removeEventListener('astro:after-swap', remeasure); cancelAnimationFrame(frame); };
   }, []);
   useEffect(remeasure, [mine]);
   useLayoutEffect(() => {

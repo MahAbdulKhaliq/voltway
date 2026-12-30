@@ -31,6 +31,7 @@ import CarPicker from './CarPicker.tsx';
 import { Value } from './react/Badge.tsx';
 import { Accordion } from './react/Accordion.tsx';
 import { Fold, fold } from './react/Fold.tsx';
+import { replaceUrl } from '../lib/soft-nav.ts';
 
 echarts.use([LineChart, GridComponent, TooltipComponent, MarkLineComponent, CanvasRenderer]);
 
@@ -192,7 +193,7 @@ export default function Compare({ index }: Props) {
 
   // The URL follows the list, so the link reproduces the view.
   useEffect(() => {
-    if (ids) history.replaceState(null, '', compareHref(ids));
+    if (ids) replaceUrl(compareHref(ids));
   }, [ids]);
   const change = (next: string[]) => {
     setIds(next);

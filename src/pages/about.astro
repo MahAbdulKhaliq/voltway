@@ -191,7 +191,9 @@ const dataChips = [t('about.chip.datasets', { count: datasets.length }), t('abou
   import { formatNumber } from '../lib/units.ts';
   const MS = 1100;
   const ease = (p: number) => 1 - Math.pow(1 - p, 3);
-  if (!reducedMotion()) {
+  // B152: on every page load, first or swapped in; the script itself runs once per document.
+  document.addEventListener('astro:page-load', () => {
+    if (reducedMotion()) return;
     const els = [...document.querySelectorAll<HTMLElement>('.about-count[data-count]')];
     const t0 = performance.now() + 250; // after the lane starts painting
     const tick = (now: number) => {
@@ -200,7 +202,7 @@ const dataChips = [t('about.chip.datasets', { count: datasets.length }), t('abou
       if (p < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  }
+  });
 </script>
 
 <style>

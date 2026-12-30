@@ -1,7 +1,7 @@
 ---
 // Home = the charger map (B26). The Charging tab moved to /charging.
 import Base from '../layouts/Base.astro';
-import ChargerMap from '../components/ChargerMap.tsx';
+import MapIsland from '../components/MapIsland.tsx';
 import { t } from '../i18n/t.ts';
 import { loadEstimates, loadIndex } from '../lib/data.ts';
 import { MAP } from '../config.ts';
@@ -17,6 +17,7 @@ const { wheel } = loadEstimates();
   <link slot="head" rel="preload" href={`${MAP.dataUrl}/o3.json`} as="fetch" crossorigin="anonymous" />
   <link slot="head" rel="preload" href={`${MAP.dataUrl}/tiles/index.json`} as="fetch" crossorigin="anonymous" />
   <h1 class="sr-only">{t('map.title')}</h1>
-  <ChargerMap client:only="react" cars={index} wheelEffect={wheel} />
+  <!-- B152: persisted across pages, so the map and its location fix outlive a visit to another page. -->
+  <MapIsland client:load transition:persist="charger-map" cars={index} wheelEffect={wheel} />
   <noscript><p class="banner">{t('map.error')}</p></noscript>
 </Base>

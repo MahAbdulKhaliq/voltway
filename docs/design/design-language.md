@@ -111,6 +111,8 @@ The contrast pairs are checked in `tests/contrast.test.ts`: field-border and est
   - the hover and chevron transitions and the select drop-in are off.
 - Every new motion on content pages must check this the same way: `reducedMotion()` in script, and `html[data-motion="off"]` in CSS.
 
+- **Theme reveal** (B153, owner 2026-12-29): a theme change grows as a circle from the gear to the farthest corner, 650 ms, `cubic-bezier(.16, 1, .3, 1)`. The map is recoloured first under a still copy of itself. Instant with Animations off.
+
 ## 9. Comparing cars: car colours and the "Charge race"
 
 *(Owner, B85, 2026-11-18; under review, not committed yet.)* Code: `src/components/Compare.tsx`.

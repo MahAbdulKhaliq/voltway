@@ -5,7 +5,7 @@
 import maplibregl from 'maplibre-gl';
 import { MAP } from '../config.ts';
 import { t } from '../i18n/t.ts';
-import { currentTheme, type Theme } from '../scripts/theme-client.ts';
+import { beforeReveal, currentTheme, type Theme } from '../scripts/theme-client.ts';
 import { reducedMotion } from './motion.ts';
 import { DARK_SHIELD, MAP_PALETTE, roadPaintStyle, shieldImage } from './map-style.ts';
 
@@ -112,12 +112,48 @@ export function createBaseMap({ container, center, zoom, bounds, onStyleLoad }: 
     if (!map.hasImage(e.id)) map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
   });
 
+  // B153: a theme reveal shows the finished map, not a blank one filling in. Before it starts, a still
+  // copy of the map covers the live one while that is recoloured; the theme change takes the copy away.
+  let cover: HTMLCanvasElement | null = null;
+  const uncover = () => { cover?.remove(); cover = null; };
+  let turn = 0; // a preparation still waiting for its frame is dropped once the theme changes another way
+  const recolour = (next: Theme, painted: () => void) => {
+    theme = next;
+    applyStyle();
+    // "render" comes first, before the labels have faded in; "idle" covers a map whose last frame was
+    // drawn just before it counted as loaded.
+    const drawn = () => {
+      if (!map.loaded()) return;
+      map.off('render', drawn);
+      map.off('idle', drawn);
+      painted();
+    };
+    map.once('style.load', () => { map.on('render', drawn); map.on('idle', drawn); });
+  };
+  const stopPreparing = beforeReveal((next) => new Promise((ready) => {
+    if (next === theme || container.closest('[inert]')) return ready(); // parked behind another page (B152)
+    // The drawn pixels can be read only while the map is rendering.
+    const mine = ++turn;
+    map.once('render', () => {
+      if (mine !== turn) return ready();
+      const live = map.getCanvas();
+      uncover();
+      cover = document.createElement('canvas');
+      cover.width = live.width;
+      cover.height = live.height;
+      cover.style.cssText = `position: absolute; inset: 0; width: ${live.style.width}; height: ${live.style.height}; pointer-events: none`;
+      cover.getContext('2d')?.drawImage(live, 0, 0);
+      live.after(cover);
+      recolour(next, ready);
+    });
+    map.triggerRepaint();
+  }));
+
   const onTheme = () => {
+    turn++;
     const next = currentTheme();
-    if (next !== theme) {
-      theme = next;
-      applyStyle();
-    }
+    if (next === theme) uncover();
+    else recolour(next, uncover);
   };
   window.addEventListener('voltway:theme', onTheme);
   const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -127,6 +163,7 @@ export function createBaseMap({ container, center, zoom, bounds, onStyleLoad }: 
     map,
     dispose: () => {
       disposed = true;
+      stopPreparing();
       window.removeEventListener('voltway:theme', onTheme);
       mq.removeEventListener('change', onTheme);
       map.remove();

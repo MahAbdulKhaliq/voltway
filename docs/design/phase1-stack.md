@@ -118,6 +118,11 @@ Phase 1's static setup shouldn't block later phases:
 - **S5: a public repository.** It allows free hosting and automation, and community curve contributions through pull requests
 - **U5: English for v1, built so all text can be translated.** No hard-coded text, so French can be added later as translation work
 
+**Single-page shell (B152, owner 2026-12-29).** `ClientRouter` in `Base.astro` swaps pages without a reload. The header, side menu and map island are persisted; `src/scripts/soft-nav-client.ts` parks the live map in `#map-park` on other pages. What follows from it:
+- A page script runs once per document, not once per visit: use `astro:page-load` for work each page needs.
+- Change the address with `replaceUrl` (`src/lib/soft-nav.ts`). A `history.replaceState(null, …)` breaks Back.
+- Page swaps skip the browser's view transition: it showed nothing here and crashed WebKit.
+
 ## 7. What this project teaches
 
 One of the owner's goals is to **learn something new** with this project. The stack gives several chances:

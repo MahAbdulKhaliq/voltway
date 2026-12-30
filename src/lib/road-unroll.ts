@@ -55,7 +55,21 @@ export function unroll(d: HTMLDetailsElement, b: HTMLElement, e: Event): void {
   }
 }
 
-/** Static pages: wire every `details.acc` under root, and open the one a link's #hash points into. */
+const openFromHash = () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = id ? document.getElementById(id) : null;
+  const d = target?.closest<HTMLDetailsElement>('details.acc');
+  if (!target || !d) return;
+  if (!d.open) d.open = true; // not animated, so the scroll lands where it should
+  target.scrollIntoView({ block: 'start' });
+};
+let hashWired = false;
+
+/**
+ * Static pages: wire every `details.acc` under root, and open the one a link's #hash points into.
+ * Runs on every page (B152: a swapped-in page is a new body in the same document), so the
+ * hashchange listener is added once per document.
+ */
 export function wireUnrolls(root: ParentNode = document): void {
   for (const d of root.querySelectorAll<HTMLDetailsElement>('details.acc[data-unroll]')) {
     if (d.dataset.wired) continue;
@@ -64,14 +78,9 @@ export function wireUnrolls(root: ParentNode = document): void {
     const b = d.querySelector<HTMLElement>(':scope > .acc-body');
     if (s && b) s.addEventListener('click', (e) => unroll(d, b, e));
   }
-  const openFromHash = () => {
-    const id = decodeURIComponent(location.hash.slice(1));
-    const target = id ? document.getElementById(id) : null;
-    const d = target?.closest<HTMLDetailsElement>('details.acc');
-    if (!target || !d) return;
-    if (!d.open) d.open = true; // not animated, so the scroll lands where it should
-    target.scrollIntoView({ block: 'start' });
-  };
   openFromHash();
-  window.addEventListener('hashchange', openFromHash);
+  if (!hashWired) {
+    hashWired = true;
+    window.addEventListener('hashchange', openFromHash);
+  }
 }

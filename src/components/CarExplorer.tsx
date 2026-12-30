@@ -23,6 +23,7 @@ import { Accordion } from './react/Accordion.tsx';
 import VariantName from './VariantName.tsx';
 import { splitVariantName } from '../lib/variant-name.ts';
 import { linkWindowFrom } from '../lib/trip-link.ts';
+import { replaceUrl } from '../lib/soft-nav.ts';
 
 interface Props { index: IndexEntry[]; wheelEffect: WheelEffect | null; temperature?: { sources: Source[] } | null }
 
@@ -134,7 +135,7 @@ export default function CarExplorer({ index, wheelEffect, temperature = null }: 
       if (mine === null) {
         setCarId(cars[0]?.id ?? null);
         setTrimId(null);
-        history.replaceState(null, '', '/charging');
+        replaceUrl('/charging');
       } else if (known(mine.carId)) {
         // Picked in the header's car dialog (B54): show that car here too.
         setCarId(mine.carId);
@@ -172,7 +173,7 @@ export default function CarExplorer({ index, wheelEffect, temperature = null }: 
     if (!carId) return;
     // Built by hand so the car id keeps readable slashes (/charging?car=make/model/year/variant).
     const trimPart = trimId && car && car.trims.length > 1 ? `&trim=${encodeURIComponent(trimId)}` : '';
-    history.replaceState(null, '', `/charging?car=${carId.split('/').map(encodeURIComponent).join('/')}${trimPart}`);
+    replaceUrl(`/charging?car=${carId.split('/').map(encodeURIComponent).join('/')}${trimPart}`);
   }, [carId, trimId, car]);
 
   // Dropdown options, each level narrowed by the one above.

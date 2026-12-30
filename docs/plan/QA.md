@@ -924,7 +924,7 @@ Re-check 2026-11-22 (qa-reviewer, after #166): all eight first-round issues fixe
 | 14c | Charging, pick a charger speed, "Find chargers": the live map takes the filter and the address is cleaned | |
 | 14d | Open a trip, visit Cars, press Escape there, come back: the trip is still open | |
 | 14e | Drive mode, then Cars: the browser's location indicator goes off; it comes back on the map | |
-| 14f | Change theme on the map and on Cars, also twice quickly: a circle from the gear, no blank map, the last choice wins | |
+| 14f | Change theme on the map and on Cars, also twice quickly: the circle grows from the gear right after the click, the map then fades to the new colours, no blank map, the last choice wins | |
 | 14g | Animations off: the theme changes at once and pages don't pan | |
 | 14j | On a wide screen the yellow mark in the header slides to the new page's name, also with Back; it jumps with Animations off | |
 | 14i | Pages pan right when going right in the header and left when going left, also with Back; no sideways scrollbar | |

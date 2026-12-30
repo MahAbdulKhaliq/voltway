@@ -5,7 +5,7 @@
 import maplibregl from 'maplibre-gl';
 import { MAP } from '../config.ts';
 import { t } from '../i18n/t.ts';
-import { beforeReveal, currentTheme, type Theme } from '../scripts/theme-client.ts';
+import { currentTheme, type Theme } from '../scripts/theme-client.ts';
 import { reducedMotion } from './motion.ts';
 import { DARK_SHIELD, MAP_PALETTE, roadPaintStyle, shieldImage } from './map-style.ts';
 
@@ -68,6 +68,11 @@ function animateCredits(pill: HTMLElement) {
   }).observe(pill, { attributes: true, attributeFilter: ['class'] });
 }
 
+/** A theme change: how long the map's fade takes, and the longest it waits for the new map to be drawn. */
+const MAP_FADE_MS = 350, MAP_COVER_MAX_MS = 2500;
+/** Redrawing the map blocks the page for a moment: it waits until the theme's circle (B153) has mostly opened. */
+const MAP_START_MS = 300;
+
 export function createBaseMap({ container, center, zoom, bounds, onStyleLoad }: BaseMapOptions): BaseMap {
   let theme = currentTheme();
   const map = new maplibregl.Map({
@@ -84,17 +89,18 @@ export function createBaseMap({ container, center, zoom, bounds, onStyleLoad }: 
     dragRotate: false,
     pitchWithRotate: false,
   });
-// The hosted style is fetched, recoloured, then committed: the map never shows the stock colours.
+  // The hosted style is fetched, recoloured, then committed: the map never shows the stock colours.
   let disposed = false;
-  const applyStyle = () => {
+  const applyStyle = (commit: (style: maplibregl.StyleSpecification | string) => void) => {
     const wanted = theme;
+    const current = () => !disposed && wanted === theme;
     fetch(styleFor(wanted))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
-      .then((style) => { if (!disposed && wanted === theme) map.setStyle(roadPaintStyle(style, wanted), { diff: false }); })
+      .then((style) => { if (current()) commit(roadPaintStyle(style, wanted)); })
       // If the style can't be fetched here, let the map try the address itself and report its own error.
-      .catch(() => { if (!disposed && wanted === theme) map.setStyle(styleFor(wanted), { diff: false }); });
+      .catch(() => { if (current()) commit(styleFor(wanted)); });
   };
-  applyStyle();
+  applyStyle((style) => map.setStyle(style, { diff: false }));
   map.touchZoomRotate.disableRotation();
   // The compact credits start folded (MapLibre opens them until the first drag).
   map.once('load', () => {
@@ -112,48 +118,75 @@ export function createBaseMap({ container, center, zoom, bounds, onStyleLoad }: 
     if (!map.hasImage(e.id)) map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
   });
 
-  // B153: a theme reveal shows the finished map, not a blank one filling in. Before it starts, a still
-  // copy of the map covers the live one while that is recoloured; the theme change takes the copy away.
+  // B156: a new theme's map fades in once it is drawn. Until then a still copy of the old one covers it,
+  // so the rest of the page never waits for the map and no half-drawn map shows.
   let cover: HTMLCanvasElement | null = null;
-  const uncover = () => { cover?.remove(); cover = null; };
-  let turn = 0; // a preparation still waiting for its frame is dropped once the theme changes another way
-  const recolour = (next: Theme, painted: () => void) => {
-    theme = next;
-    applyStyle();
+  let stopWaiting = () => {};
+  const coverMap = () => {
+    const live = map.getCanvas();
+    const copy = document.createElement('canvas');
+    copy.width = live.width;
+    copy.height = live.height;
+    copy.className = 'map-cover';
+    copy.style.width = live.style.width;
+    copy.style.height = live.style.height;
+    const ctx = copy.getContext('2d');
+    ctx?.drawImage(live, 0, 0);
+    // The theme changed again before the last fade ended: copy what is on screen, both layers.
+    if (ctx && cover) {
+      ctx.globalAlpha = Number(getComputedStyle(cover).opacity);
+      ctx.drawImage(cover, 0, 0, copy.width, copy.height);
+    }
+    cover?.remove();
+    cover = copy;
+    live.after(copy);
+  };
+  const fadeCover = () => {
+    stopWaiting();
+    const old = cover;
+    if (!old) return;
+    const remove = () => { old.remove(); if (cover === old) cover = null; };
+    if (reducedMotion()) return remove();
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MAP_FADE_MS, easing: 'ease-in-out', fill: 'forwards' }).finished.then(remove, remove);
+  };
+  const fadeWhenDrawn = () => {
     // "render" comes first, before the labels have faded in; "idle" covers a map whose last frame was
     // drawn just before it counted as loaded.
-    const drawn = () => {
-      if (!map.loaded()) return;
+    const drawn = () => { if (map.loaded()) fadeCover(); };
+    const watch = () => { map.on('render', drawn); map.on('idle', drawn); };
+    map.once('style.load', watch);
+    // The copy can't follow the map, so it also goes when the map moves or loads slowly.
+    map.once('movestart', fadeCover);
+    const timer = setTimeout(fadeCover, MAP_COVER_MAX_MS);
+    stopWaiting = () => {
+      map.off('style.load', watch);
       map.off('render', drawn);
       map.off('idle', drawn);
-      painted();
+      map.off('movestart', fadeCover);
+      clearTimeout(timer);
+      stopWaiting = () => {};
     };
-    map.once('style.load', () => { map.on('render', drawn); map.on('idle', drawn); });
   };
-  const stopPreparing = beforeReveal((next) => new Promise((ready) => {
-    if (next === theme || container.closest('[inert]')) return ready(); // parked behind another page (B152)
-    // The drawn pixels can be read only while the map is rendering.
-    const mine = ++turn;
-    map.once('render', () => {
-      if (mine !== turn) return ready();
-      const live = map.getCanvas();
-      uncover();
-      cover = document.createElement('canvas');
-      cover.width = live.width;
-      cover.height = live.height;
-      cover.style.cssText = `position: absolute; inset: 0; width: ${live.style.width}; height: ${live.style.height}; pointer-events: none`;
-      cover.getContext('2d')?.drawImage(live, 0, 0);
-      live.after(cover);
-      recolour(next, ready);
-    });
-    map.triggerRepaint();
-  }));
 
   const onTheme = () => {
-    turn++;
     const next = currentTheme();
-    if (next === theme) uncover();
-    else recolour(next, uncover);
+    if (next === theme) return;
+    theme = next;
+    stopWaiting(); // an earlier change, not drawn yet: its colours never show
+    const started = performance.now();
+    const wait = () => ('themeReveal' in document.documentElement.dataset ? Math.max(0, MAP_START_MS - (performance.now() - started)) : 0);
+    applyStyle((style) => setTimeout(() => {
+      if (disposed || next !== theme) return;
+      // The drawn pixels can be read only while the map is rendering.
+      map.once('render', () => {
+        if (disposed || next !== theme) return;
+        stopWaiting();
+        if (!container.closest('[inert]')) coverMap(); // not while parked behind another page (B152)
+        fadeWhenDrawn();
+        map.setStyle(style, { diff: false });
+      });
+      map.triggerRepaint();
+    }, wait()));
   };
   window.addEventListener('voltway:theme', onTheme);
   const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -163,7 +196,7 @@ export function createBaseMap({ container, center, zoom, bounds, onStyleLoad }: 
     map,
     dispose: () => {
       disposed = true;
-      stopPreparing();
+      stopWaiting();
       window.removeEventListener('voltway:theme', onTheme);
       mq.removeEventListener('change', onTheme);
       map.remove();

@@ -1062,6 +1062,7 @@ html.intro .map-corner > * { animation-delay: 0.22s; }
 }
 :root { view-transition-name: none; }
 html[data-panning] { overflow-x: clip; } /* B154: a page sliding in or out (page-pan-client.ts) */
+.map-cover { position: absolute; inset: 0; pointer-events: none; } /* B156: the old theme's map, fading out (map-base.ts) */
 /* B153: the theme reveal (revealTheme in theme-client.ts) needs the root as one snapshot pair, for its own duration only. */
 html[data-theme-reveal] { view-transition-name: root; }
 html[data-theme-reveal]::view-transition-old(root), html[data-theme-reveal]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

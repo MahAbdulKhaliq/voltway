@@ -39,19 +39,10 @@ export function chooseTheme(choice: ThemeChoice): void {
 // transition; the method of the bitcoin site's settings panel). The reveal is on <html> only for
 // its own duration, because global.css keeps the root out of view transitions for the panel morphs.
 let latestReveal = 0;
-/** The longest a reveal waits for the map; a slow connection gets the reveal with the map still loading. */
-const PREPARE_MS = 1200;
-type Prepare = (next: Theme) => Promise<void>;
-const preparers = new Set<Prepare>();
-/** Registers work that has to finish before a reveal starts (the map's new colours). Returns its removal. */
-export function beforeReveal(prepare: Prepare): () => void {
-  preparers.add(prepare);
-  return () => { preparers.delete(prepare); };
-}
-
+let running: object | null = null;
 type Transitions = { startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> } };
 
-export async function revealTheme(choice: ThemeChoice, origin: Element): Promise<void> {
+export function revealTheme(choice: ThemeChoice, origin: Element): void {
   const mine = ++latestReveal;
   const doc = document as Document & Transitions;
   const before = currentTheme();
@@ -59,20 +50,16 @@ export async function revealTheme(choice: ThemeChoice, origin: Element): Promise
   const apply = () => chooseTheme(choice);
   // Animations is the site's own setting (motionOn), not the device's reduce-motion signal (B65).
   if (after === before || !motionOn() || !doc.startViewTransition) return apply();
-  await Promise.race([
-    Promise.all([...preparers].map((prepare) => prepare(after))),
-    new Promise((resolve) => setTimeout(resolve, PREPARE_MS)),
-  ]);
-  if (mine !== latestReveal) return; // another choice was made meanwhile
   const r = origin.getBoundingClientRect();
   const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   const root = document.documentElement;
   root.dataset.themeReveal = '';
-  // A quick second click skips this one; only the newest reveal may clear the attribute.
-  const done = () => { if (mine === latestReveal) delete root.dataset.themeReveal; };
   // The browser runs this a frame later: a newer choice may have been applied already.
   const vt = doc.startViewTransition(() => { if (mine === latestReveal) apply(); });
+  running = vt;
+  // A quick second click skips this one; only the newest reveal may clear the attribute.
+  const done = () => { if (running === vt) delete root.dataset.themeReveal; };
   vt.finished.then(done, done);
   vt.ready.then(
     () => root.animate(
